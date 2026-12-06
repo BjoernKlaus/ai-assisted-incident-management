@@ -1,0 +1,2 @@
+organization,service,environment,escalationWindowMinutes,escalationThreshold,monitoringWindowMinutes,monitoringThreshold,minimumEscalationSeverity,criticalService
+Example Bank,Payment API,Production,10,2,1440,2,P2,true

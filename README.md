@@ -147,6 +147,11 @@ For a production implementation, consider transactional storage with a database-
 
 All sample incidents are synthetic. The shared JSON removes instance-specific workflow metadata and the original Ollama credential reference and resolves the Data Tables by name instead of by instance-specific IDs. No live table data or credentials are included.
 
+## Project Roadmap
+
+For planned capabilities, architectural evolution and
+future releases, see the [Project Roadmap](ROADMAP.md).
+
 ## References
 
 - [n8n workflow import and export](https://docs.n8n.io/build/manage-workflows/export-and-import)

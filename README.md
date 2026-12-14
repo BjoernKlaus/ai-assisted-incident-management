@@ -1,160 +1,221 @@
 # AI-Assisted Incident Management & Proactive Service Reliability
 
-**Correlation module | v1.0 demo | n8n + local LLM**
+**Architecture demonstrator | Jira Service Management integration | n8n + Ollama**
 
-An architecture demonstrator for enterprise IT operations: combine AI-assisted incident classification with deterministic, service-specific incident correlation. The aim is to identify emerging service degradation from multiple individually minor incidents, rather than relying exclusively on the severity reported by the incident source.
+This project explores how existing enterprise IT service management (ITSM) platforms can be extended with AI-assisted incident classification, deterministic service correlation and human oversight. Its goal is to identify emerging service degradation even when individual incidents appear minor, while keeping operational decisions traceable and policy-driven.
 
-This is a standalone correlation module, not a replacement for an ITSM platform and not a production-ready incident response system.
+The initial standalone correlation module has been extended with inbound and outbound adapters for Atlassian Jira Service Management (JSM). An incomplete incident can now be registered for human review and acknowledged with an internal Jira comment. The core processing workflow remains independent of Jira-specific REST APIs.
+
+> **Project status:** Reference implementation and architecture demonstration, not a production-ready ITSM replacement. The Jira event is simulated manually in this release. Automatic escalation, approval and monitoring actions are future capabilities.
 
 ## Architecture
 
-### Complete workflow execution
+```mermaid
+flowchart LR
+    JSM["Jira Service Management"]
+    EVENT["Simulated Jira event"]
+    IN["Jira Inbound Adapter"]
+    CORE["Incident Management Core"]
+    LLM["Local LLM: Ollama"]
+    OUT["Jira Outbound Adapter"]
+    H[(incident_history)]
+    P[(service_policies)]
+    R[(incident_review_queue)]
+    N[(jira_notification_history)]
+    EVENT --> IN
+    IN -->|Read issue| JSM
+    JSM -->|Issue data| IN
+    IN -->|Canonical incident| CORE
+    CORE <-->|Classification| LLM
+    CORE <--> H
+    P --> CORE
+    CORE <--> R
+    CORE -->|Processing result| IN
+    IN -->|Human review required| OUT
+    OUT <--> N
+    OUT -->|Internal comment| JSM
+```
 
-The following diagram represents all 17 nodes and their connections in the published n8n workflow. The solid arrows show execution order; dashed arrows show AI sub-node connections. The loop processes one incident at a time and returns the accumulated results when all items have been processed.
+The adapters form an integration boundary around the canonical incident model. A future adapter for another ITSM platform should translate its own data into this contract rather than introduce vendor-specific processing into the core.
+
+### 1. Jira inbound adapter
 
 ```mermaid
 flowchart TD
-    A["When clicking ‘Execute workflow’"] --> B["Simulate Incoming Incident"]
+    A["Manual Trigger"] --> B["Simulate Jira Event"]
+    B --> C["Get Jira Incident"]
+    C --> D["Code in JavaScript: ADF to plain text"]
+    D --> E["Map to Canonical Incident Model"]
+    E --> F["Validate Canonical Incident"]
+    F --> G{"Is Incident Processable?"}
+    G -->|Valid or Incomplete| H["Assign Canonical Incident ID"]
+    G -->|Invalid| X["Reject Invalid Incident"]
+    H --> I["Call Incident Management"]
+    I --> J{"Requires Human Review?"}
+    J -->|True| K["Call Jira Outbound Adapter"]
+    J -->|False| L["End; no notification"]
+```
+
+The adapter reads a Jira issue using REST, converts Atlassian Document Format (ADF) into plain text and maps the issue to canonical schema version `1.1`. Technical validation distinguishes invalid inputs from incomplete business context. Incomplete but technically valid incidents are permitted to proceed.
+
+### 2. Incident management core
+
+```mermaid
+flowchart TD
+    A["Manual Trigger"] --> B["Simulate Incoming Incident"]
     B --> C["Normalize Incident Data"]
     C --> D["Process One Incident"]
-    D -->|Loop - next incident| E["Find Existing Incident"]
+    T["Receive Canonical Incident"] --> U["Prepare Canonical Incident"]
+    U --> V{"Has Required Service Context?"}
+    V -->|Yes| D
+    V -->|No| W["Flag Missing Service Context"]
+    W --> R["Register Incident for Review"]
+    R --> S{"Is Review Status Missing?"}
+    S -->|Yes| P["Initialise Review Status"]
+    S -->|No| Z["Restore Incident Context"]
+    P --> Z
+    D -->|Next incident| E["Find Existing Incident"]
     E --> F["Register Incident"]
     F --> G["Find Registered Incident"]
     G --> H["AI Incident Classification"]
+    M1["Ollama Chat Model"] -.-> H
+    M2["Structured Output Parser"] -.-> H
     H --> I["Save AI Severity"]
     I --> J["Load Service Policy"]
     J --> K["Aggregate Service Policies"]
     K --> L["Retrieve Related Incidents"]
     L --> M["Aggregate Related Incidents"]
     M --> N["Calculate Incident Correlation"]
-    N -->|Return current result to loop| D
-    D -->|Done - all incidents processed| O["Correlation Results"]
-    P["Ollama Chat Model"] -.->|AI language model| H
-    Q["Structured Output Parser"] -.->|AI output parser| H
+    N -->|Return result| D
+    D -->|Done| O["Correlation Results"]
 ```
 
-The AI classification is performed separately for each incident using the local Ollama model (`qwen2.5:latest`) and the structured output parser. Correlation is deterministic: it validates the aggregated service policy, deduplicates historical incident IDs and calculates counts and incident IDs for the escalation and monitoring time windows.
+Two processing paths are available:
 
-### Data persistence and access
+- **Required service context present:** classify the incident with the local LLM, persist its AI severity and correlate it with other incidents for the same organization, service and environment.
+- **Required service context missing:** set `humanReviewRequired`, upsert an entry in the review queue, initialise an unset review status to `pending`, preserve an existing review status and return the original incident context to the adapter. This path does not invoke the LLM or service correlation.
 
-The two n8n Data Tables are storage resources, not additional workflow nodes. This diagram isolates their read/write relationships from the execution loop for readability. Arrows point in the direction of the data being read or written.
+### 3. Jira outbound adapter
 
 ```mermaid
 flowchart LR
-    HISTORY[(incident_history)] -->|Read| E["Find Existing Incident"]
-    F["Register Incident"] -->|Upsert| HISTORY
-    HISTORY -->|Read original row| G["Find Registered Incident"]
-    I["Save AI Severity"] -->|Update AI severity| HISTORY
-    HISTORY -->|Read related incidents| L["Retrieve Related Incidents"]
-    POLICIES[(service_policies)] -->|Read matching policies| J["Load Service Policy"]
+    A["Receive Incident Results"] --> B["Generate Notification Key"]
+    B --> C{"Check Existing Notification"}
+    C -->|Not recorded| D["Write Internal Note to Jira"]
+    D --> E["Register Notification"]
+    C -->|Already recorded| F["End; skip duplicate"]
 ```
 
-The current implementation returns correlation results; automatic escalation decisions, human approval and targeted monitoring actions are outside this module's implemented scope.
+The outbound adapter uses an internal JSM comment (`public: false`) to inform the service desk that human review is required. The notification key combines the canonical incident ID with the notification purpose. Recording successful notifications supports duplicate suppression during sequential replays; it does not guarantee exactly-once delivery.
 
-## Design decisions
+## Canonical incident model
 
-- **Separation of responsibilities:** the LLM suggests category, severity, team and justification; deterministic logic validates policies and calculates correlation windows.
-- **Incident identity:** registration uses incident ID, organization and environment. Replays preserve the original `receivedAt`; the first registered row is selected for correlation.
-- **Service isolation:** correlation matches organization, service and environment. Historical incidents are deduplicated by incident ID and evaluated relative to the current incident's original `createdAt`.
-- **Configurable policies:** escalation and monitoring windows and thresholds, minimum escalation severity and critical-service status are kept in a separate table.
-- **Explicit policy validation:** missing, duplicate or invalid policies yield a distinct status and null correlation counts rather than silently selecting a policy.
-- **AI guardrails:** the prompt treats incident descriptions as untrusted data and prohibits invented details; the structured output schema restricts severity to P1–P4. These measures reduce risk but do not guarantee prompt-injection resistance or factual accuracy.
-- **Local inference:** the included configuration uses Ollama with `qwen2.5:latest`.
+The canonical contract separates source-specific identifiers, incident information and processing metadata.
 
-## Repository contents
-
-| File | Purpose |
+| Group | Fields |
 | --- | --- |
-| `incident-correlation.json` | Portable n8n workflow with two pinned synthetic incidents |
-| `service_policies.csv` | Illustrative service policy, not an export of a live table |
-| `README.md` | Architecture, setup and manual test scenarios |
+| Contract and source | `schemaVersion`, `source`, `sourceSystem`, `sourceInstance` |
+| Identity | `incidentId`, `externalIncidentId`, `externalIncidentKey` |
+| Service context | `organization`, `environment`, `service` |
+| Incident content | `title`, `description` |
+| Reported assessment | `reportedSeverity`, `reportedPriority`, `reportedUrgency`, `reportedImpact`, `userImpact` |
+| Source lifecycle | `sourceStatus`, `sourceCreatedAt`, `sourceUpdatedAt` |
+| Validation | `validation.status`, `validation.errors`, `validation.missingFields` |
 
-## Quick start
+The Jira issue's internal `id` is used as `externalIncidentId`; its visible issue key is retained separately for Jira API operations. The canonical identifier is constructed as `sourceSystem:sourceInstance:externalIncidentId`. Configure a distinct, stable `sourceInstance` for each connected ITSM instance.
 
-Use a recent n8n version supporting Data Tables, the included node versions and the Ollama Chat Model. The source export does not specify the exact n8n version.
+Technical validation requires the schema version, source system, source instance, external incident ID and a parseable creation timestamp. Business fields may be missing; validation records the gaps instead of fabricating values. The core currently uses organization, service and environment as its routing criteria. Reported priority, urgency, impact and severity remain separate concepts and are not yet combined into a decision model.
 
-1. Install n8n and Ollama. Download the model:
-   ```sh
-   ollama pull qwen2.5
-   ```
-2. In a dedicated demo project, create the two Data Tables below.
-3. Open a new n8n workflow and choose **Import from File**, then select `incident-correlation.json`.
-4. Verify the six Data Table nodes resolve their tables by name. On versions without this option, select the appropriate table from the list in each node.
-5. Create and select your own Ollama credential in the **Ollama Chat Model** node. For a native local setup the base URL is typically `http://localhost:11434`. With n8n in Docker Desktop and Ollama on the host, use `http://host.docker.internal:11434`; configure Ollama's listener and firewall to allow the connection without exposing it publicly.
-6. Keep the two items pinned in **Simulate Incoming Incident** and run **Execute workflow** manually. Inspect **Correlation Results**.
+## AI and deterministic processing
 
-### Data Table: `incident_history`
+The LLM proposes an incident category, severity (P1–P4), responsible team and justification. The structured output parser restricts the severity vocabulary. The model configuration uses `qwen2.5:latest` via Ollama.
 
-Create an empty table with these exact case-sensitive column names and types. n8n supplies `id`, `createdAt` and `updatedAt` automatically; do not create custom duplicates of them.
+The correlation logic is separate from inference:
 
-| Column | Type |
+- Incident registration matches incident ID, organization and environment; sequential replays retain the first receipt timestamp.
+- Related incidents are scoped to organization, service and environment, deduplicated by incident ID and evaluated relative to the original registration time (`createdAt`).
+- Each service scope must have exactly one matching, valid policy. Missing, multiple or invalid policies produce explicit status values and null counts.
+- A valid policy provides escalation and monitoring windows. The workflow returns counts and the corresponding incident IDs for each window.
+
+Policy thresholds, minimum escalation severity and critical-service status are represented in the model but are not yet applied by a decision engine. The workflow does not automatically change effective severity, enforce P1/P2 approvals or initiate targeted monitoring.
+
+## Data persistence
+
+Four n8n Data Tables provide the demonstration's persistence layer.
+
+| Table | Purpose |
 | --- | --- |
-| `incidentId` | String |
-| `organization` | String |
-| `service` | String |
-| `environment` | String |
-| `receivedAt` | Date/Time |
-| `summary` | String |
-| `reportedSeverity` | String |
-| `aiSeverity` | String |
-| `effectiveSeverity` | String |
-| `userImpact` | Number |
-| `humanReviewRequired` | Boolean |
-| `targetedMonitoringRequired` | Boolean |
+| `incident_history` | Registered incidents, reported/AI severity and reserved decision fields |
+| `service_policies` | Service-specific correlation windows, thresholds and criticality |
+| `incident_review_queue` | Incomplete incidents, missing fields, source identifiers and review status |
+| `jira_notification_history` | Notification keys used to suppress repeat Jira comments |
 
-### Data Table: `service_policies`
+The exact custom columns, order and types are defined in [`schemas/data-table-schemas.json`](schemas/data-table-schemas.json). Create the tables from that specification; it is a portable schema description, not a directly importable n8n backup. Map the `date` schema type to Date/Time in the UI. n8n manages its own `id`, `createdAt` and `updatedAt` fields; do not add duplicates.
 
-Create the table manually using the following types, then add the example row, or import `service_policies.csv` and verify the inferred types. Use exactly one policy for the organization/service/environment combination.
+## Repository structure
 
-| Column | Type | Example |
-| --- | --- | --- |
-| `organization` | String | Example Bank |
-| `service` | String | Payment API |
-| `environment` | String | Production |
-| `escalationWindowMinutes` | Number | 10 |
-| `escalationThreshold` | Number | 2 |
-| `monitoringWindowMinutes` | Number | 1440 |
-| `monitoringThreshold` | Number | 2 |
-| `minimumEscalationSeverity` | String | P2 |
-| `criticalService` | Boolean | true |
+```text
+.
+├── README.md
+├── ROADMAP.md
+├── workflows/
+│   ├── ai-assisted-incident-management.json
+│   ├── jira-inbound-adapter.json
+│   └── jira-outbound-adapter.json
+├── schemas/
+│   └── data-table-schemas.json
+└── service_policies.csv
+```
 
-The numbers must be positive integers; the severity must be one of P1–P4.
+The original `incident-correlation.json`, if retained, is the previous standalone demonstration. Use the three files under `workflows/` for the integrated architecture. The existing `service_policies.csv` is an illustrative policy configuration, not a live data export. A separate synthetic test-data package is planned for the next release.
 
-## Demo scenarios
+## Setup and configuration
 
-Use only synthetic data. Start with an empty incident history and one valid service policy. Do not clear a live or shared table.
+### Prerequisites
 
-The two pinned incidents refer to Example Bank's production Payment API, with 5 and 8 affected users respectively. The second is reported as P4. The expected deterministic result is one correlated incident for the first input and two for the second, provided both are registered within the 10-minute window. The 24-hour monitoring counts should likewise be one and two. AI classifications may vary.
+- An n8n installation supporting Data Tables, subworkflows and the included node versions. The exact source n8n version is not specified in the workflow exports.
+- Ollama running on a host reachable by n8n, with the model installed (`ollama pull qwen2.5`).
+- For the Jira path, a JSM Cloud test project, a valid test request and suitable API credentials. The manual correlation path does not require Jira.
 
-| Scenario | Expected behavior |
+### Installation
+
+1. In a dedicated n8n project, create the four Data Tables using the schema file. For correlation tests, configure one matching service policy; the existing CSV can be used as a starting point after verifying data types.
+2. Import the core and outbound workflows, then import the inbound workflow. Keep the workflows inactive until configuration is complete.
+3. Verify all Data Table nodes resolve their tables by name; if necessary, select the corresponding table locally.
+4. Configure the Ollama credential in **Ollama Chat Model**. A native host commonly uses `http://localhost:11434`; Docker Desktop may require `http://host.docker.internal:11434`. Restrict network access to the local inference endpoint.
+5. In **Get Jira Incident** and **Write Internal Note to Jira**, replace `YOUR_JIRA_CLOUD_ID` with your own Cloud ID. Configure separate read and write HTTP Basic Auth credentials for appropriately scoped Atlassian API tokens. The write credential must allow internal comments in the target service project. Keep tokens in n8n's credential store, not in workflow JSON.
+6. Review the Jira field IDs in **Get Jira Incident** and **Map to Canonical Incident Model**. The included custom field mappings are examples from the development instance and may differ in your project. Organization, service, reported severity and affected-user count are currently unmapped in this adapter.
+7. Set a stable `sourceInstance` in the canonical mapping. In **Simulate Jira Event**, replace `DEMO-1` with an existing JSM issue key from your own test project.
+8. In **Call Incident Management** and **Call Jira Outbound Adapter**, select the imported workflows in your own instance, replacing `YOUR_INCIDENT_MANAGEMENT_WORKFLOW_ID` and `YOUR_JIRA_OUTBOUND_WORKFLOW_ID`. Verify subworkflow input and output settings.
+9. Run the manual checks below before enabling any external integration.
+
+## Manual acceptance checks
+
+Use an isolated test project and non-sensitive example incidents. These checks describe expected behaviour rather than a published automated test suite.
+
+| Scenario | Expected result |
 | --- | --- |
-| First incident | Valid policy; both counts equal 1 |
-| Second distinct incident within 10 minutes | Both counts equal 2; IDs identify the two distinct incidents |
-| Replay the same two IDs | No extra history rows in a clean, sequential test; original `receivedAt` retained and counts remain anchored to the original registration |
-| No matching policy | `policyStatus = missing`; correlation counts are null |
-| More than one matching policy | `policyStatus = multiple`; correlation counts are null |
-| Invalid policy (e.g. zero window) | `policyStatus = invalid`; correlation counts are null |
+| Run the core's simulated incident with an empty history and a valid matching policy | AI classification is returned; each correlation count is one |
+| Register a second distinct incident in the same service scope within both configured windows | Each count increases to two; distinct IDs are returned |
+| Replay an existing incident sequentially | Original receipt timestamp retained; no additional incident identity in the correlation count |
+| Missing, duplicate or invalid service policy | `policyStatus` is `missing`, `multiple` or `invalid`; counts are null |
+| Run the inbound adapter with an existing Jira request lacking required service context | Review queue entry created, initial status set to `pending`, internal Jira comment written |
+| Change the review status to `In Progress`, then replay that request | Existing review state retained; no new review row or duplicate comment in a successful sequential replay |
+| Supply technically invalid canonical input to validation | Rejected by the invalid-input branch |
 
-These are intended manual acceptance checks, not recorded automated test results. The portable export has been statically inspected; import and runtime behavior should be verified in a clean n8n project.
+A matching policy for the bundled manual example can use organization `Example Bank`, service `Payment API` and environment `Production`, with a 10-minute escalation window and a 1,440-minute monitoring window. A full set of reproducible synthetic fixtures and automated regression tests is deferred.
 
-## Scope and next steps
+The development workflows were exercised manually. The sanitised publication files have been structurally checked, but a fresh end-to-end import and execution test has not yet been recorded.
 
-The current workflow outputs the AI classification, policy status, counts and correlated incident IDs. It stores AI severity in the incident history. Policy thresholds are available for a subsequent decision stage, but the export does not yet apply them to compute effective severity, enforce human review for P1/P2, initiate targeted monitoring or dispatch alerts.
+## Security, governance and current limitations
 
-For a production implementation, consider transactional storage with a database-enforced unique incident key, concurrency handling, indexed time-window queries, validation of incoming data, error/retry handling, model evaluation, human approval and audit trails, and ITSM/observability integration. The sequential loop does not provide transaction-level guarantees across concurrent workflow executions.
+- **Human oversight:** the review queue identifies missing service context. It does not implement an approval UI, assignment workflow or review completion/reprocessing lifecycle.
+- **Decision boundary:** AI-generated classifications are advisory. The normal correlation result is nested and is not yet normalised into the outbound adapter's review-decision contract; Jira write-back for completed classification and escalation is not implemented.
+- **AI security:** incident text is treated as untrusted input in the prompt. Structured output and instructions reduce risk but do not eliminate prompt injection or incorrect classification. Local inference is not a substitute for access control or data governance.
+- **Replay and consistency:** sequential upserts and notification history are not transactional across concurrent executions. A successful Jira comment followed by a failed history insert can lead to a repeat notification. Database-enforced uniqueness, retry/reconciliation and audit controls remain future work.
+- **Deployment:** no public n8n endpoint is required for the current manual demonstration. For event-driven deployment, an authenticated webhook would receive a Jira Automation request carrying the issue key, replacing the simulated event. Network exposure, authentication, replay protection and loop prevention must be addressed before activation.
+- **Publication:** instance identifiers, credential references and pinned execution data were removed from the new workflow exports. No live table rows or API tokens are included. A minimal illustrative incident remains in the manual simulation node.
 
-## Publication notes
+## Roadmap
 
-All sample incidents are synthetic. The shared JSON removes instance-specific workflow metadata and the original Ollama credential reference and resolves the Data Tables by name instead of by instance-specific IDs. No live table data or credentials are included.
-
-## Project Roadmap
-
-For planned capabilities, architectural evolution and
-future releases, see the [Project Roadmap](ROADMAP.md).
-
-## References
-
-- [n8n workflow import and export](https://docs.n8n.io/build/manage-workflows/export-and-import)
-- [n8n Data Tables](https://docs.n8n.io/build/work-with-data/data-tables)
-- [n8n Ollama connectivity](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.lmchatollama/common-issues)
-- [Ollama](https://ollama.com/)
+See [ROADMAP.md](ROADMAP.md) for the next delivery milestones, including reproducible test data, policy-driven decisions, human approval, targeted monitoring, transactional storage and additional ITSM adapters.

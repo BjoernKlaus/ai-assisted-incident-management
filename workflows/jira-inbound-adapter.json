@@ -1,0 +1,397 @@
+{
+  "name": "ITSM Integration – Atlassian Jira Inbound Adapter",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        0
+      ],
+      "id": "5d63400d-a10d-4f63-b08d-f8a9657a802e",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.atlassian.com/ex/jira/YOUR_JIRA_CLOUD_ID/rest/api/3/issue/{{ $json.externalIncidentKey }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "summary,description,issuetype,status,priority,created,updated,environment,customfield_10051,customfield_10004,customfield_10053,customfield_10046,customfield_10002"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "23802b3a-a7b9-490a-a841-d262b7a08661",
+      "name": "Get Jira Incident",
+      "notes": "Replace YOUR_JIRA_CLOUD_ID with your Atlassian Cloud ID and select your local Jira read HTTP Basic Auth credential. Verify the Jira custom-field IDs in the query and canonical mapping against your own instance."
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction extractText(node) {\n  if (!node) return '';\n  if (typeof node === 'string') return node;\n  if (node.type === 'text') return node.text ?? '';\n  if (node.type === 'hardBreak') return '\\n';\n\n  const text = (node.content ?? [])\n    .map(extractText)\n    .join('');\n\n  return ['paragraph', 'heading', 'listItem']\n    .includes(node.type) ? text + '\\n' : text;\n}\n\nreturn $input.all().map(item => ({\n  ...item,\n  json: {\n    ...item.json,\n    descriptionText: extractText(\n      item.json.fields.description\n    ).trim()\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "bbf7ddf9-840b-4d72-b3ab-903aa5e2b426",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const jira = item.json;\n  const fields = jira.fields;\n\n  return {\n    json: {\n      schemaVersion: \"1.1\",\n      incidentId: null,\n\n      source: \"ITSM\",\n      sourceSystem: \"Jira\",\n      sourceInstance: \"jira-lab-01\",\n\n      externalIncidentId: jira.id,\n      externalIncidentKey: jira.key,\n\n      organization: null,\n      environment: fields.environment ?? null,\n      service: null,\n\n      title: fields.summary,\n      description: jira.descriptionText,\n\n      reportedSeverity: null,\n      reportedPriority: fields.priority?.name ?? null,\n      reportedUrgency: fields.customfield_10051?.value ?? null,\n      reportedImpact: fields.customfield_10004?.value ?? null,\n\n      userImpact: null,\n      sourceStatus: fields.status?.name ?? null,\n\n      sourceCreatedAt: new Date(fields.created).toISOString(),\n      sourceUpdatedAt: new Date(fields.updated).toISOString()\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "84914bdb-eff0-4ac0-8de1-7c8d8f733fc2",
+      "name": "Map to Canonical Incident Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const incident = item.json;\n  const errors = [];\n  const missingFields = [];\n\n  // Technical validation\n  const requiredFields = [\n    \"schemaVersion\",\n    \"sourceSystem\",\n    \"sourceInstance\",\n    \"externalIncidentId\",\n    \"sourceCreatedAt\"\n  ];\n\n  for (const field of requiredFields) {\n    if (\n      typeof incident[field] !== \"string\" ||\n      incident[field].trim() === \"\"\n    ) {\n      errors.push(`Missing or invalid field: ${field}`);\n    }\n  }\n\n  if (Number.isNaN(Date.parse(incident.sourceCreatedAt))) {\n    errors.push(\"Invalid sourceCreatedAt\");\n  }\n\n  // Business validation\n  const businessFields = [\n    \"organization\",\n    \"environment\",\n    \"service\",\n    \"title\",\n    \"description\",\n    \"reportedSeverity\",\n    \"reportedPriority\",\n    \"reportedUrgency\",\n    \"reportedImpact\",\n    \"userImpact\"\n  ];\n\n  for (const field of businessFields) {\n    if (\n      incident[field] == null ||\n      incident[field] === \"\"\n    ) {\n      missingFields.push(field);\n    }\n  }\n\n  const validationStatus =\n    errors.length > 0 ? \"Invalid\" :\n    missingFields.length > 0 ? \"Incomplete\" :\n    \"Valid\";\n\n  return {\n    ...item,\n    json: {\n      ...incident,\n      validation: {\n        status: validationStatus,\n        errors,\n        missingFields\n      }\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "25e5a288-623a-4267-badf-18e2d1cdf904",
+      "name": "Validate Canonical Incident"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "557c2d05-c426-4316-bacd-4d8af98a4438",
+              "leftValue": "={{ ['Valid', 'Incomplete'].includes($json.validation.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "6133e78b-a105-4bfe-9695-063ad85f0d1a",
+      "name": "Is Incident Processable"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13d027cf-d977-4db3-8734-ccd857cc212d",
+              "name": "incidentId",
+              "value": "={{ [$json.sourceSystem, $json.sourceInstance, $json.externalIncidentId].join(':') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1344,
+        -96
+      ],
+      "id": "f3e665d7-156d-464d-8c43-88db1d11a9cc",
+      "name": "Assign Canonical Incident ID"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Incident validation failed: ' + JSON.stringify($json.validation) }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        96
+      ],
+      "id": "1db13be9-4ec7-4327-9d28-84cd205a6453",
+      "name": "Reject Invalid Incident"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_INCIDENT_MANAGEMENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        -96
+      ],
+      "id": "837fa272-3201-445e-acc5-d7af8b3088ad",
+      "name": "Call Incident Management",
+      "notes": "After importing the workflows, select the local workflow \"AI-Assisted Incident Management & Proactive Service Reliability\" or replace the placeholder with its workflow ID."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "aa112c34-37ba-4d34-80f9-27ec7935b54e",
+              "leftValue": "={{ $json.humanReviewRequired }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1792,
+        -96
+      ],
+      "id": "d007e2d3-f7d8-47f0-b035-ffe1068246c9",
+      "name": "Requires Human Review"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_JIRA_OUTBOUND_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2032,
+        -240
+      ],
+      "id": "098a12b1-8236-4502-b4a1-5fc1ac11c764",
+      "name": "Call Jira Outbound Adapter",
+      "notes": "After importing the workflows, select the local workflow \"ITSM Integration – Atlassian Jira Outbound Adapter\" or replace the placeholder with its workflow ID."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "62553298-29f3-4465-b4bd-be8c901ad39c",
+              "name": "externalIncidentKey",
+              "value": "DEMO-1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "063bcb77-af5a-4537-a16e-5d60624375d0",
+      "name": "Simulate Jira Event",
+      "notes": "Replace DEMO-1 with an existing incident key in your Jira project before running the manual simulation."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Simulate Jira Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Jira Incident": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Map to Canonical Incident Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map to Canonical Incident Model": {
+      "main": [
+        [
+          {
+            "node": "Validate Canonical Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Canonical Incident": {
+      "main": [
+        [
+          {
+            "node": "Is Incident Processable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Incident Processable": {
+      "main": [
+        [
+          {
+            "node": "Assign Canonical Incident ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Invalid Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Canonical Incident ID": {
+      "main": [
+        [
+          {
+            "node": "Call Incident Management",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Incident Management": {
+      "main": [
+        [
+          {
+            "node": "Requires Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requires Human Review": {
+      "main": [
+        [
+          {
+            "node": "Call Jira Outbound Adapter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Jira Event": {
+      "main": [
+        [
+          {
+            "node": "Get Jira Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,184 @@
+{
+  "name": "ITSM Integration – Atlassian Jira Outbound Adapter",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5313b4f2-a545-4ad1-bfba-fe1101a2225f",
+      "name": "Receive Incident Results"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.atlassian.com/ex/jira/YOUR_JIRA_CLOUD_ID/rest/servicedeskapi/request/{{ $json.externalIncidentKey }}/comment",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  body: $json.humanReviewRequired\n    ? \"AI-Assisted Incident Management: Human review required.\"\n    : \"AI-Assisted Incident Management: Processing completed.\",\n  public: false\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "7a6d9fd4-fa5c-4f16-9fdd-087e93b6db99",
+      "name": "Write Internal Note to Jira",
+      "notes": "Replace YOUR_JIRA_CLOUD_ID with your Atlassian Cloud ID and select your local Jira write HTTP Basic Auth credential."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ee899b1e-8233-4809-9326-b2fda039bef5",
+              "name": "notificationKey",
+              "value": "={{ $json.incidentId + ':human-review' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e52c7e99-9b5c-45db-816a-2e4ab058b8c7",
+      "name": "Generate Notification Key"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jira_notification_history"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "notificationKey",
+              "keyValue": "={{ $json.notificationKey }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1b472643-5151-4201-810f-b849d3a2c9a7",
+      "name": "Check Existing Notification"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "jira_notification_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "notificationKey": "={{ $('Generate Notification Key').item.json.notificationKey }}"
+          },
+          "matchingColumns": [
+            "notificationKey"
+          ],
+          "schema": [
+            {
+              "id": "notificationKey",
+              "displayName": "notificationKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        0
+      ],
+      "id": "34494bdc-462f-4e1a-8fc1-d54dc5070852",
+      "name": "Register Notification"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Incident Results": {
+      "main": [
+        [
+          {
+            "node": "Generate Notification Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Notification Key": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Notification": {
+      "main": [
+        [
+          {
+            "node": "Write Internal Note to Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Internal Note to Jira": {
+      "main": [
+        [
+          {
+            "node": "Register Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

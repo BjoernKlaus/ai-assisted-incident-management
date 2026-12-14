@@ -1,0 +1,160 @@
+{
+  "data": [
+    {
+      "name": "jira_notification_history",
+      "columns": [
+        {
+          "name": "notificationKey",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "incident_review_queue",
+      "columns": [
+        {
+          "name": "incidentId",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "missingFields",
+          "type": "string"
+        },
+        {
+          "name": "externalIncidentKey",
+          "type": "string"
+        },
+        {
+          "name": "reviewStatus",
+          "type": "string"
+        },
+        {
+          "name": "sourceSystem",
+          "type": "string"
+        },
+        {
+          "name": "sourceInstance",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "reportedUrgency",
+          "type": "string"
+        },
+        {
+          "name": "reportedImpact",
+          "type": "string"
+        },
+        {
+          "name": "reportedPriority",
+          "type": "string"
+        },
+        {
+          "name": "receivedAt",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "name": "incident_history",
+      "columns": [
+        {
+          "name": "incidentId",
+          "type": "string"
+        },
+        {
+          "name": "organization",
+          "type": "string"
+        },
+        {
+          "name": "service",
+          "type": "string"
+        },
+        {
+          "name": "environment",
+          "type": "string"
+        },
+        {
+          "name": "receivedAt",
+          "type": "date"
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "reportedSeverity",
+          "type": "string"
+        },
+        {
+          "name": "aiSeverity",
+          "type": "string"
+        },
+        {
+          "name": "effectiveSeverity",
+          "type": "string"
+        },
+        {
+          "name": "userImpact",
+          "type": "number"
+        },
+        {
+          "name": "humanReviewRequired",
+          "type": "boolean"
+        },
+        {
+          "name": "targetedMonitoringRequired",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "service_policies",
+      "columns": [
+        {
+          "name": "organization",
+          "type": "string"
+        },
+        {
+          "name": "service",
+          "type": "string"
+        },
+        {
+          "name": "environment",
+          "type": "string"
+        },
+        {
+          "name": "escalationWindowMinutes",
+          "type": "number"
+        },
+        {
+          "name": "escalationThreshold",
+          "type": "number"
+        },
+        {
+          "name": "monitoringWindowMinutes",
+          "type": "number"
+        },
+        {
+          "name": "monitoringThreshold",
+          "type": "number"
+        },
+        {
+          "name": "minimumEscalationSeverity",
+          "type": "string"
+        },
+        {
+          "name": "criticalService",
+          "type": "boolean"
+        }
+      ]
+    }
+  ]
+}

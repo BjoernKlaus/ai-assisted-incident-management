@@ -1,0 +1,52 @@
+{
+  "name": "Policy Decision Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3c55d821-3501-4baa-864b-b4a63dd1a81f",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rank = { P1: 1, P2: 2, P3: 3, P4: 4 };\n\nreturn $input.all().map(item => {\n  const data = item.json;\n  const incident = data.incident;\n  const policy = data.policy;\n\n  const reported = rank[incident.reportedSeverity];\n  const ai = rank[data.classification?.severity];\n\n  const validPolicy =\n    data.policyStatus === \"valid\" &&\n    policy &&\n    rank[policy.minimumEscalationSeverity] &&\n    Number.isInteger(policy.escalationThreshold) &&\n    policy.escalationThreshold > 0 &&\n    Number.isInteger(policy.monitoringThreshold) &&\n    policy.monitoringThreshold > 0 &&\n    Number.isInteger(data.escalationIncidentCount) &&\n    Number.isInteger(data.monitoringIncidentCount);\n\n  const escalationReached = validPolicy\n    ? data.escalationIncidentCount >= policy.escalationThreshold\n    : null;\n\n  const targetedMonitoringRequired = validPolicy\n    ? data.monitoringIncidentCount >= policy.monitoringThreshold\n    : null;\n\n  let severity = Math.min(reported ?? Infinity, ai ?? Infinity);\n\n  if (escalationReached) {\n    severity = Math.min(\n      severity,\n      rank[policy.minimumEscalationSeverity]\n    );\n  }\n\n  const effectiveSeverity =\n    Object.keys(rank).find(key => rank[key] === severity) ?? null;\n\n  const reasons = [];\n\n  if (!validPolicy) reasons.push(\"INVALID_OR_MISSING_POLICY\");\n  if (!reported && !ai) reasons.push(\"MISSING_SEVERITY\");\n  if (reported && ai && reported !== ai)\n    reasons.push(\"SEVERITY_CONFLICT\");\n  if (severity <= 2) reasons.push(\"HIGH_SEVERITY\");\n  if (escalationReached && policy.criticalService)\n    reasons.push(\"CRITICAL_SERVICE_ESCALATION\");\n\n  const humanReviewRequired = reasons.length > 0;\n\n  return {\n    ...item,\n    json: {\n      ...data,\n      incident: {\n        ...incident,\n        effectiveSeverity,\n        humanReviewRequired,\n        targetedMonitoringRequired\n      },\n      effectiveSeverity,\n      humanReviewRequired,\n      targetedMonitoringRequired,\n      escalationReached,\n      reviewReasons: reasons\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "0e2037f7-03c1-43ef-b7ab-8b23dd64a7b6",
+      "name": "Evaluate Policy Decision"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Policy Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

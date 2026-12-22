@@ -127,8 +127,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_history"
+          "value": "incident_history",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -156,7 +156,7 @@
       "typeVersion": 1.1,
       "position": [
         896,
-        352
+        368
       ],
       "id": "aa96697a-e4fd-456c-92cc-c32240005f47",
       "name": "Find Existing Incident",
@@ -168,8 +168,8 @@
         "operation": "upsert",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_history"
+          "value": "incident_history",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -332,7 +332,7 @@
       "typeVersion": 1.1,
       "position": [
         1120,
-        352
+        368
       ],
       "id": "ec406649-85c2-41a8-bd32-4d739d6ab2db",
       "name": "Register Incident"
@@ -342,8 +342,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_history"
+          "value": "incident_history",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -371,7 +371,7 @@
       "typeVersion": 1.1,
       "position": [
         1344,
-        352
+        368
       ],
       "id": "3392a938-c698-4288-acb5-07ee9cf6eded",
       "name": "Find Registered Incident",
@@ -389,7 +389,7 @@
       "typeVersion": 1.9,
       "position": [
         1568,
-        352
+        368
       ],
       "id": "0aee78e3-4014-4710-8bb1-c73e8f1808e3",
       "name": "AI Incident Classification"
@@ -399,8 +399,8 @@
         "operation": "update",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_history"
+          "value": "incident_history",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -547,7 +547,7 @@
       "typeVersion": 1.1,
       "position": [
         1920,
-        352
+        368
       ],
       "id": "a4cf524c-1992-423b-b63a-5112a9d8ccf5",
       "name": "Save AI Severity"
@@ -557,8 +557,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "service_policies"
+          "value": "service_policies",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -583,7 +583,7 @@
       "typeVersion": 1.1,
       "position": [
         2144,
-        352
+        368
       ],
       "id": "58952e91-eb7f-4b43-ada3-42860a499bc2",
       "name": "Load Service Policy",
@@ -599,7 +599,7 @@
       "typeVersion": 1,
       "position": [
         2368,
-        352
+        368
       ],
       "id": "50ff2547-bdf0-48db-8785-00e807d4051c",
       "name": "Aggregate Service Policies"
@@ -609,8 +609,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_history"
+          "value": "incident_history",
+          "mode": "name"
         },
         "matchType": "allConditions",
         "filters": {
@@ -648,7 +648,7 @@
       "typeVersion": 1.1,
       "position": [
         2592,
-        352
+        368
       ],
       "id": "a0a04ac1-b064-414e-9eb0-6618b180d2ed",
       "name": "Retrieve Related Incidents",
@@ -665,25 +665,10 @@
       "typeVersion": 1,
       "position": [
         2816,
-        352
+        368
       ],
       "id": "45663eab-5091-4890-87c7-b95b5bba144a",
       "name": "Aggregate Related Incidents"
-    },
-    {
-      "parameters": {
-        "mode": "raw",
-        "jsonOutput": "={{ (() => {\n  const registered = $('Find Registered Incident').first(0, $runIndex).json;\n  const incident = $('Save AI Severity').first(0, $runIndex).json;\n  const classification = $('AI Incident Classification').first(0, $runIndex).json.output;\n  const policies = $('Aggregate Service Policies').first(0, $runIndex).json.servicePolicies\n    .filter(row => row.id != null);\n  const policy = policies.length === 1 ? policies[0] : null;\n  const positiveInteger = value => Number.isInteger(value) && value > 0;\n  let policyStatus = 'missing';\n  if (policies.length > 1) {\n    policyStatus = 'multiple';\n  } else if (policy) {\n    const valid = positiveInteger(policy.escalationWindowMinutes)\n      && positiveInteger(policy.monitoringWindowMinutes)\n      && positiveInteger(policy.escalationThreshold)\n      && positiveInteger(policy.monitoringThreshold)\n      && ['P1', 'P2', 'P3', 'P4'].includes(policy.minimumEscalationSeverity)\n      && typeof policy.criticalService === 'boolean';\n    policyStatus = valid ? 'valid' : 'invalid';\n  }\n\n  const anchor = DateTime.fromISO(registered.createdAt).toMillis();\n  const firstRegistrations = [registered, ...$json.relatedIncidents]\n    .filter(row => typeof row.incidentId === 'string' && row.incidentId.length > 0 && row.createdAt)\n    .map(row => ({\n      incidentId: row.incidentId,\n      time: DateTime.fromISO(row.createdAt).toMillis(),\n    }))\n    .filter(row => Number.isFinite(row.time) && row.time <= anchor)\n    .sort((a, b) => a.time - b.time)\n    .unique('incidentId');\n  const withinWindow = minutes =>\n    firstRegistrations.filter(row => row.time >= anchor - minutes * 60000);\n  const escalationIncidents = policyStatus === 'valid' ? withinWindow(policy.escalationWindowMinutes) : null;\n  const monitoringIncidents = policyStatus === 'valid' ? withinWindow(policy.monitoringWindowMinutes) : null;\n\n  return JSON.stringify({\n    incident,\n    classification,\n    policy,\n    policyStatus,\n    escalationIncidentCount: escalationIncidents?.length ?? null,\n    monitoringIncidentCount: monitoringIncidents?.length ?? null,\n    escalationIncidentIds: escalationIncidents?.map(row => row.incidentId) ?? null,\n    monitoringIncidentIds: monitoringIncidents?.map(row => row.incidentId) ?? null,\n  });\n})() }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        3072,
-        352
-      ],
-      "id": "c5875b59-ecf8-4950-ab16-d5ef6ce3d3fd",
-      "name": "Calculate Incident Correlation"
     },
     {
       "parameters": {
@@ -693,12 +678,11 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
       "typeVersion": 1,
       "position": [
-        1584,
-        592
+        1568,
+        624
       ],
       "id": "36bdd2ad-b980-4349-93c5-277f5f60f3a3",
-      "name": "Ollama Chat Model",
-      "notes": "Select your local Ollama API credential and ensure the configured model is available."
+      "name": "Ollama Chat Model"
     },
     {
       "parameters": {
@@ -709,7 +693,7 @@
       "typeVersion": 1.3,
       "position": [
         1712,
-        592
+        624
       ],
       "id": "cbbaf43e-5b4a-456a-9c90-915b09c9989b",
       "name": "Structured Output Parser"
@@ -739,7 +723,7 @@
             },
             {
               "id": "c0622f0f-0e0a-4e68-b925-e47362ea0caa",
-              "name": "=receivedAt",
+              "name": "receivedAt",
               "value": "={{ $now.toUTC().toISO() }}",
               "type": "string"
             },
@@ -847,8 +831,8 @@
         "operation": "upsert",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_review_queue"
+          "value": "incident_review_queue",
+          "mode": "name"
         },
         "filters": {
           "conditions": [
@@ -1015,7 +999,7 @@
     {
       "parameters": {
         "mode": "raw",
-        "jsonOutput": "={{ $('Flag Missing Service Context').item.json }}",
+        "jsonOutput": "={{ (() => {\n  const original =\n    $('Flag Missing Service Context').item.json;\n\n  return {\n    ...original,\n    resultSchemaVersion: \"1.0\",\n    processingStatus: \"needs_enrichment\",\n    incident: {\n      ...original,\n      effectiveSeverity: null,\n      humanReviewRequired: true,\n      targetedMonitoringRequired: null\n    },\n    classification: null,\n    policy: null,\n    policyStatus: \"not_evaluated\",\n    escalationIncidentCount: null,\n    monitoringIncidentCount: null,\n    escalationIncidentIds: null,\n    monitoringIncidentIds: null,\n    effectiveSeverity: null,\n    escalationReached: null,\n    humanReviewRequired: true,\n    targetedMonitoringRequired: null,\n    reviewReasons: [\"MISSING_SERVICE_CONTEXT\"]\n  };\n})() }}",
         "options": {}
       },
       "type": "n8n-nodes-base.set",
@@ -1075,8 +1059,8 @@
         "operation": "update",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "incident_review_queue"
+          "value": "incident_review_queue",
+          "mode": "name"
         },
         "filters": {
           "conditions": [
@@ -1227,6 +1211,250 @@
       ],
       "id": "ff0bf5e4-fe4c-4a9f-be8a-c02cec906a0b",
       "name": "Initialise Review Status"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "incident_history",
+          "mode": "name"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.incident.id }}",
+              "keyName": "id"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "humanReviewRequired": "={{ $json.incident.humanReviewRequired }}",
+            "targetedMonitoringRequired": "={{ $json.incident.targetedMonitoringRequired }}",
+            "effectiveSeverity": "={{ $json.incident.effectiveSeverity }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "incidentId",
+              "displayName": "incidentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "organization",
+              "displayName": "organization",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "service",
+              "displayName": "service",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "environment",
+              "displayName": "environment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "receivedAt",
+              "displayName": "receivedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reportedSeverity",
+              "displayName": "reportedSeverity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "aiSeverity",
+              "displayName": "aiSeverity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "effectiveSeverity",
+              "displayName": "effectiveSeverity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "userImpact",
+              "displayName": "userImpact",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "humanReviewRequired",
+              "displayName": "humanReviewRequired",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "targetedMonitoringRequired",
+              "displayName": "targetedMonitoringRequired",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3712,
+        368
+      ],
+      "id": "494a3424-c4c7-429c-ae93-e84cee0de37e",
+      "name": "Persist Policy Decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((row, index) => {\n  const result = $(\"Call Policy Decision Engine\")\n    .itemMatching(index).json;\n\n  const original = $(\"Process One Incident\")\n    .first(1, $runIndex).json;\n\n  if (row.json.id !== result.incident.id ||\n      original.incidentId !== result.incident.incidentId) {\n    throw new Error(\"Incident identity mismatch\");\n  }\n\n  return {\n    json: {\n      ...original,\n      ...result,\n      processingAttemptAt: original.receivedAt,\n      receivedAt: row.json.receivedAt,\n      resultSchemaVersion: \"1.0\",\n      processingStatus: \"processed\",\n      incident: {\n        ...original,\n        ...result.incident,\n        ...row.json\n      }\n    },\n    pairedItem: { item: index }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3936,
+        368
+      ],
+      "id": "e952a70e-65b7-445e-a662-2e177bd8af07",
+      "name": "Restore Processing Result"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_POLICY_DECISION_ENGINE_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3488,
+        368
+      ],
+      "id": "8f649e02-506b-4f3a-a360-652e4612f130",
+      "name": "Call Policy Decision Engine"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({\n  registered: $('Find Registered Incident')\n    .first(0, $runIndex).json,\n  incident: $('Save AI Severity')\n    .first(0, $runIndex).json,\n  classification: $('AI Incident Classification')\n    .first(0, $runIndex).json.output,\n  servicePolicies: $('Aggregate Service Policies')\n    .first(0, $runIndex).json.servicePolicies,\n  relatedIncidents: $json.relatedIncidents\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3040,
+        368
+      ],
+      "id": "c5875b59-ecf8-4950-ab16-d5ef6ce3d3fd",
+      "name": "Prepare Correlation Input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_INCIDENT_CORRELATION_ENGINE_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        3264,
+        368
+      ],
+      "id": "49c84daa-7302-47db-aeb7-7af77ffe2b4e",
+      "name": "Call Incident Correlation Engine"
     }
   ],
   "pinData": {},
@@ -1356,18 +1584,7 @@
       "main": [
         [
           {
-            "node": "Calculate Incident Correlation",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Calculate Incident Correlation": {
-      "main": [
-        [
-          {
-            "node": "Process One Incident",
+            "node": "Prepare Correlation Input",
             "type": "main",
             "index": 0
           }
@@ -1499,6 +1716,61 @@
         [
           {
             "node": "Restore Incident Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Policy Decision": {
+      "main": [
+        [
+          {
+            "node": "Restore Processing Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore Processing Result": {
+      "main": [
+        [
+          {
+            "node": "Process One Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Policy Decision Engine": {
+      "main": [
+        [
+          {
+            "node": "Persist Policy Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Correlation Input": {
+      "main": [
+        [
+          {
+            "node": "Call Incident Correlation Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Incident Correlation Engine": {
+      "main": [
+        [
+          {
+            "node": "Call Policy Decision Engine",
             "type": "main",
             "index": 0
           }

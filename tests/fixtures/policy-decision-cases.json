@@ -1,0 +1,288 @@
+[
+  {
+    "testCase": "Below threshold",
+    "incident": {
+      "incidentId": "TEST-1",
+      "reportedSeverity": "Unknown"
+    },
+    "classification": {
+      "severity": "P3"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 1,
+    "monitoringIncidentCount": 1,
+    "expected": {
+      "effectiveSeverity": "P3",
+      "humanReviewRequired": false,
+      "targetedMonitoringRequired": false
+    }
+  },
+  {
+    "testCase": "Threshold reached",
+    "incident": {
+      "incidentId": "TEST-2",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 2,
+    "monitoringIncidentCount": 2,
+    "expected": {
+      "effectiveSeverity": "P2",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": true
+    }
+  },
+  {
+    "testCase": "Above threshold",
+    "incident": {
+      "incidentId": "TEST-3",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 3,
+    "monitoringIncidentCount": 3,
+    "expected": {
+      "effectiveSeverity": "P2",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": true
+    }
+  },
+  {
+    "testCase": "P1 remains P1",
+    "incident": {
+      "incidentId": "TEST-4",
+      "reportedSeverity": "P1"
+    },
+    "classification": {
+      "severity": "P1"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 2,
+    "monitoringIncidentCount": 2,
+    "expected": {
+      "effectiveSeverity": "P1",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": true
+    }
+  },
+  {
+    "testCase": "Severity conflict",
+    "incident": {
+      "incidentId": "TEST-5",
+      "reportedSeverity": "P3"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 1,
+    "monitoringIncidentCount": 1,
+    "expected": {
+      "effectiveSeverity": "P3",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": false
+    }
+  },
+  {
+    "testCase": "AI high severity",
+    "incident": {
+      "incidentId": "TEST-6",
+      "reportedSeverity": "Unknown"
+    },
+    "classification": {
+      "severity": "P2"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 1,
+    "monitoringIncidentCount": 1,
+    "expected": {
+      "effectiveSeverity": "P2",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": false
+    }
+  },
+  {
+    "testCase": "Monitoring only",
+    "incident": {
+      "incidentId": "TEST-7",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 1,
+    "monitoringIncidentCount": 2,
+    "expected": {
+      "effectiveSeverity": "P4",
+      "humanReviewRequired": false,
+      "targetedMonitoringRequired": true
+    }
+  },
+  {
+    "testCase": "Missing severity",
+    "incident": {
+      "incidentId": "TEST-8",
+      "reportedSeverity": "Unknown"
+    },
+    "classification": {
+      "severity": null
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "valid",
+    "escalationIncidentCount": 1,
+    "monitoringIncidentCount": 1,
+    "expected": {
+      "effectiveSeverity": null,
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": false
+    }
+  },
+  {
+    "testCase": "Missing policy",
+    "incident": {
+      "incidentId": "TEST-9",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "missing",
+    "escalationIncidentCount": null,
+    "monitoringIncidentCount": null,
+    "expected": {
+      "effectiveSeverity": "P4",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": null
+    }
+  },
+  {
+    "testCase": "Duplicate policies",
+    "incident": {
+      "incidentId": "TEST-10",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "multiple",
+    "escalationIncidentCount": null,
+    "monitoringIncidentCount": null,
+    "expected": {
+      "effectiveSeverity": "P4",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": null
+    }
+  },
+  {
+    "testCase": "Invalid policy",
+    "incident": {
+      "incidentId": "TEST-11",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "policy": {
+      "escalationThreshold": 2,
+      "escalationWindowMinutes": 10,
+      "monitoringThreshold": 2,
+      "monitoringWindowMinutes": 1440,
+      "minimumEscalationSeverity": "P2",
+      "criticalService": true
+    },
+    "policyStatus": "invalid",
+    "escalationIncidentCount": null,
+    "monitoringIncidentCount": null,
+    "expected": {
+      "effectiveSeverity": "P4",
+      "humanReviewRequired": true,
+      "targetedMonitoringRequired": null
+    }
+  }
+]

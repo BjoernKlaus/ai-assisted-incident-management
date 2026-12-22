@@ -32,8 +32,7 @@
         0
       ],
       "id": "7a6d9fd4-fa5c-4f16-9fdd-087e93b6db99",
-      "name": "Write Internal Note to Jira",
-      "notes": "Replace YOUR_JIRA_CLOUD_ID with your Atlassian Cloud ID and select your local Jira write HTTP Basic Auth credential."
+      "name": "Write Internal Note to Jira"
     },
     {
       "parameters": {
@@ -64,8 +63,8 @@
         "operation": "rowNotExists",
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "jira_notification_history"
+          "value": "jira_notification_history",
+          "mode": "name"
         },
         "filters": {
           "conditions": [
@@ -89,8 +88,8 @@
       "parameters": {
         "dataTableId": {
           "__rl": true,
-          "mode": "name",
-          "value": "jira_notification_history"
+          "value": "jira_notification_history",
+          "mode": "name"
         },
         "columns": {
           "mappingMode": "defineBelow",

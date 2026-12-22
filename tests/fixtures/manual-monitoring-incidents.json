@@ -1,0 +1,22 @@
+[
+  {
+    "incidentId": "INC-2026-9001",
+    "source": "Monitoring",
+    "organization": "Example Bank",
+    "environment": "Production",
+    "service": "Payment API",
+    "description": "Individual payment transactions are experiencing increased response times.",
+    "reportedSeverity": "Unknown",
+    "affectedUsers": 5
+  },
+  {
+    "incidentId": "INC-2026-9002",
+    "source": "Monitoring",
+    "organization": "Example Bank",
+    "environment": "Production",
+    "service": "Payment API",
+    "description": "Occasional timeouts during payment processing.",
+    "reportedSeverity": "P4",
+    "affectedUsers": 8
+  }
+]

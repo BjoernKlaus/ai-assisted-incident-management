@@ -1,0 +1,113 @@
+{
+  "name": "Incident Correlation Regression Tests",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "335267a5-7a0a-45d3-9c9a-d4d3a25d0522",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const anchor = Date.parse(\"2026-01-02T12:00:00.000Z\");\n\nconst policy = {\n  id: 1,\n  escalationWindowMinutes: 10,\n  monitoringWindowMinutes: 1440,\n  escalationThreshold: 2,\n  monitoringThreshold: 2,\n  minimumEscalationSeverity: \"P2\",\n  criticalService: true\n};\n\nconst row = (id, offset) => ({\n  incidentId: id,\n  createdAt: new Date(anchor + offset).toISOString()\n});\n\nconst cases = [\n  [\"Single incident\", [], [policy], \"valid\", 1, 1],\n  [\"Exact escalation boundary\", [row(\"OLD\", -600000)], [policy], \"valid\", 2, 2],\n  [\"Outside escalation boundary\", [row(\"OLD\", -600001)], [policy], \"valid\", 1, 2],\n  [\"Exact monitoring boundary\", [row(\"OLD\", -86400000)], [policy], \"valid\", 1, 2],\n  [\"Outside monitoring boundary\", [row(\"OLD\", -86400001)], [policy], \"valid\", 1, 1],\n  [\"Future incident\", [row(\"FUTURE\", 1)], [policy], \"valid\", 1, 1],\n  [\"Duplicate incident\", [row(\"OLD\", -1000), row(\"OLD\", -500)], [policy], \"valid\", 2, 2],\n  [\"Missing policy\", [], [], \"missing\", null, null],\n  [\"Duplicate policies\", [], [policy, {...policy, id: 2}], \"multiple\", null, null],\n  [\"Invalid policy\", [], [{...policy, escalationThreshold: 0}], \"invalid\", null, null]\n];\n\nreturn cases.map((c, i) => {\n  const registered = row(`TEST-${i + 1}`, 0);\n\n  return {\n    json: {\n      testCase: c[0],\n      registered,\n      incident: {\n        ...registered,\n        reportedSeverity: \"P4\"\n      },\n      classification: {\n        severity: \"P4\"\n      },\n      servicePolicies: c[2],\n      relatedIncidents: c[1],\n      expected: {\n        policyStatus: c[3],\n        escalationIncidentCount: c[4],\n        monitoringIncidentCount: c[5]\n      }\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7b86d76a-b0a4-448a-91d0-a643e92e06d8",
+      "name": "Generate Correlation Test Cases"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_INCIDENT_CORRELATION_ENGINE_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "fe97c3a4-f52b-424d-ac32-f4bf55cb1d61",
+      "name": "Call Incident Correlation Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fixtures = $(\"Generate Correlation Test Cases\").all();\nconst results = $input.all();\n\nconst tests = fixtures.map(fixture => {\n  const expected = fixture.json.expected;\n\n  const matches = results.filter(result =>\n    result.json.incident.incidentId ===\n    fixture.json.incident.incidentId\n  );\n\n  const actual = matches[0]?.json;\n\n  const passed =\n    matches.length === 1 &&\n    Object.keys(expected).every(key =>\n      actual[key] === expected[key]\n    );\n\n  return {\n    testCase: fixture.json.testCase,\n    passed,\n    expected,\n    actual: actual ? {\n      policyStatus: actual.policyStatus,\n      escalationIncidentCount: actual.escalationIncidentCount,\n      monitoringIncidentCount: actual.monitoringIncidentCount\n    } : null\n  };\n});\n\nconst passed = tests.filter(t => t.passed).length;\n\nif (passed !== tests.length ||\n    results.length !== fixtures.length) {\n  throw new Error(\n    JSON.stringify(tests.filter(t => !t.passed))\n  );\n}\n\nreturn [{\n  json: {\n    total: tests.length,\n    passed,\n    failed: tests.length - passed,\n    success: true,\n    tests\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "af266a05-402c-49d3-8fea-da745c2b5471",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Correlation Test Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Correlation Test Cases": {
+      "main": [
+        [
+          {
+            "node": "Call Incident Correlation Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Incident Correlation Engine": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

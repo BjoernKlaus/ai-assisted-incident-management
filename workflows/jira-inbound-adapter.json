@@ -35,8 +35,7 @@
         0
       ],
       "id": "23802b3a-a7b9-490a-a841-d262b7a08661",
-      "name": "Get Jira Incident",
-      "notes": "Replace YOUR_JIRA_CLOUD_ID with your Atlassian Cloud ID and select your local Jira read HTTP Basic Auth credential. Verify the Jira custom-field IDs in the query and canonical mapping against your own instance."
+      "name": "Get Jira Incident"
     },
     {
       "parameters": {
@@ -53,7 +52,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return $input.all().map(item => {\n  const jira = item.json;\n  const fields = jira.fields;\n\n  return {\n    json: {\n      schemaVersion: \"1.1\",\n      incidentId: null,\n\n      source: \"ITSM\",\n      sourceSystem: \"Jira\",\n      sourceInstance: \"jira-lab-01\",\n\n      externalIncidentId: jira.id,\n      externalIncidentKey: jira.key,\n\n      organization: null,\n      environment: fields.environment ?? null,\n      service: null,\n\n      title: fields.summary,\n      description: jira.descriptionText,\n\n      reportedSeverity: null,\n      reportedPriority: fields.priority?.name ?? null,\n      reportedUrgency: fields.customfield_10051?.value ?? null,\n      reportedImpact: fields.customfield_10004?.value ?? null,\n\n      userImpact: null,\n      sourceStatus: fields.status?.name ?? null,\n\n      sourceCreatedAt: new Date(fields.created).toISOString(),\n      sourceUpdatedAt: new Date(fields.updated).toISOString()\n    }\n  };\n});"
+        "jsCode": "return $input.all().map(item => {\n  const jira = item.json;\n  const fields = jira.fields;\n\n  return {\n    json: {\n      schemaVersion: \"1.1\",\n      incidentId: null,\n\n      source: \"ITSM\",\n      sourceSystem: \"Jira\",\n      sourceInstance: \"YOUR_JIRA_SOURCE_INSTANCE\",\n\n      externalIncidentId: jira.id,\n      externalIncidentKey: jira.key,\n\n      organization: null,\n      environment: fields.environment ?? null,\n      service: null,\n\n      title: fields.summary,\n      description: jira.descriptionText,\n\n      reportedSeverity: null,\n      reportedPriority: fields.priority?.name ?? null,\n      reportedUrgency: fields.customfield_10051?.value ?? null,\n      reportedImpact: fields.customfield_10004?.value ?? null,\n\n      userImpact: null,\n      sourceStatus: fields.status?.name ?? null,\n\n      sourceCreatedAt: new Date(fields.created).toISOString(),\n      sourceUpdatedAt: new Date(fields.updated).toISOString()\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -152,8 +151,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "mode": "id",
-          "value": "YOUR_INCIDENT_MANAGEMENT_WORKFLOW_ID"
+          "value": "YOUR_INCIDENT_MANAGEMENT_WORKFLOW_ID",
+          "mode": "id"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -175,8 +174,7 @@
         -96
       ],
       "id": "837fa272-3201-445e-acc5-d7af8b3088ad",
-      "name": "Call Incident Management",
-      "notes": "After importing the workflows, select the local workflow \"AI-Assisted Incident Management & Proactive Service Reliability\" or replace the placeholder with its workflow ID."
+      "name": "Call Incident Management"
     },
     {
       "parameters": {
@@ -197,6 +195,16 @@
                 "operation": "true",
                 "singleValue": true
               }
+            },
+            {
+              "id": "3e44ff61-fae2-4288-b2f0-72e99226d299",
+              "leftValue": "={{ $json.processingStatus }}",
+              "rightValue": "needs_enrichment",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
             }
           ],
           "combinator": "and"
@@ -216,8 +224,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "mode": "id",
-          "value": "YOUR_JIRA_OUTBOUND_WORKFLOW_ID"
+          "value": "YOUR_JIRA_OUTBOUND_WORKFLOW_ID",
+          "mode": "id"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -239,8 +247,7 @@
         -240
       ],
       "id": "098a12b1-8236-4502-b4a1-5fc1ac11c764",
-      "name": "Call Jira Outbound Adapter",
-      "notes": "After importing the workflows, select the local workflow \"ITSM Integration – Atlassian Jira Outbound Adapter\" or replace the placeholder with its workflow ID."
+      "name": "Call Jira Outbound Adapter"
     },
     {
       "parameters": {
@@ -263,8 +270,7 @@
         0
       ],
       "id": "063bcb77-af5a-4537-a16e-5d60624375d0",
-      "name": "Simulate Jira Event",
-      "notes": "Replace DEMO-1 with an existing incident key in your Jira project before running the manual simulation."
+      "name": "Simulate Jira Event"
     }
   ],
   "pinData": {},

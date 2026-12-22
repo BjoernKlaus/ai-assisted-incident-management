@@ -1,0 +1,113 @@
+{
+  "name": "Canonical Incident Integration Tests",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d0b08b85-6c2e-4172-b4bc-e403f6ef7fee",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_INCIDENT_MANAGEMENT_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2b657ee5-233d-4a5b-9ced-301348990583",
+      "name": "Call Incident Management"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    schemaVersion: \"1.1\",\n    incidentId: \"Jira:synthetic-test:10001\",\n    source: \"ITSM\",\n    sourceSystem: \"Jira\",\n    sourceInstance: \"synthetic-test\",\n    externalIncidentId: \"10001\",\n    externalIncidentKey: \"TEST-1\",\n    organization: \"Example Bank\",\n    environment: \"Production\",\n    service: \"Payment API\",\n    title: \"Synthetic payment outage\",\n    description: \"Complete payment service outage.\",\n    reportedSeverity: \"P1\",\n    userImpact: 500,\n    sourceStatus: \"Open\",\n    sourceCreatedAt: \"2026-01-02T12:00:00Z\",\n    sourceUpdatedAt: \"2026-01-02T12:00:00Z\",\n    validation: {\n      status: \"Valid\",\n      errors: [],\n      missingFields: []\n    }\n  }\n}];;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "b62da1a4-6ffc-423e-adcc-0608bd683acd",
+      "name": "Generate Canonical Test Incident"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all();\nconst actual = results[0]?.json;\nconst expected = $(\"Generate Canonical Test Incident\").first().json;\n\nconst identityFields = [\n  \"incidentId\",\n  \"sourceSystem\",\n  \"sourceInstance\",\n  \"externalIncidentId\",\n  \"externalIncidentKey\"\n];\n\nconst success =\n  results.length === 1 &&\n  identityFields.every(key =>\n    actual[key] === expected[key] &&\n    actual.incident[key] === expected[key]\n  ) &&\n  actual.resultSchemaVersion === \"1.0\" &&\n  actual.processingStatus === \"processed\" &&\n  actual.effectiveSeverity === \"P1\" &&\n  actual.humanReviewRequired === true &&\n  actual.receivedAt === actual.incident.receivedAt;\n\nif (!success) {\n  throw new Error(\"Canonical integration test failed\");\n}\n\nreturn [{ json: { success, incidentId: actual.incidentId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "e78959eb-5efb-4fc0-802a-b10a56d647d4",
+      "name": "Assert Canonical Result"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Canonical Test Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Canonical Test Incident": {
+      "main": [
+        [
+          {
+            "node": "Call Incident Management",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Incident Management": {
+      "main": [
+        [
+          {
+            "node": "Assert Canonical Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

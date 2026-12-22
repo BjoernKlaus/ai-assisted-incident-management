@@ -1,0 +1,113 @@
+{
+  "name": "Policy Decision Regression Tests",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "62a4bb76-6c18-4ab7-8f05-ebdba9b23510",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const policy = {\n  escalationThreshold: 2,\n  escalationWindowMinutes: 10,\n  monitoringThreshold: 2,\n  monitoringWindowMinutes: 1440,\n  minimumEscalationSeverity: \"P2\",\n  criticalService: true\n};\n\n\n  // Name, reported, AI, escalation count, monitoring count,\n  // expected severity, expected review, expected monitoring\nconst cases = [\n  [\"Below threshold\", \"Unknown\", \"P3\", 1, 1, \"P3\", false, false],\n  [\"Threshold reached\", \"P4\", \"P4\", 2, 2, \"P2\", true, true],\n  [\"Above threshold\", \"P4\", \"P4\", 3, 3, \"P2\", true, true],\n  [\"P1 remains P1\", \"P1\", \"P1\", 2, 2, \"P1\", true, true],\n  [\"Severity conflict\", \"P3\", \"P4\", 1, 1, \"P3\", true, false],\n  [\"AI high severity\", \"Unknown\", \"P2\", 1, 1, \"P2\", true, false],\n  [\"Monitoring only\", \"P4\", \"P4\", 1, 2, \"P4\", false, true],\n  [\"Missing severity\", \"Unknown\", null, 1, 1, null, true, false],\n  [\"Missing policy\", \"P4\", \"P4\", null, null, \"P4\", true, null, \"missing\"],\n  [\"Duplicate policies\", \"P4\", \"P4\", null, null, \"P4\", true, null, \"multiple\"],\n  [\"Invalid policy\", \"P4\", \"P4\", null, null, \"P4\", true, null, \"invalid\"]\n];\n\nreturn cases.map((c, i) => ({\n  json: {\n    testCase: c[0],\n    incident: {\n      incidentId: `TEST-${i + 1}`,\n      reportedSeverity: c[1]\n    },\n    classification: {\n      severity: c[2]\n    },\n    policy: { ...policy },\n    policyStatus: c[8] ?? \"valid\",\n    escalationIncidentCount: c[3],\n    monitoringIncidentCount: c[4],\n    expected: {\n      effectiveSeverity: c[5],\n      humanReviewRequired: c[6],\n      targetedMonitoringRequired: c[7]\n    }\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d80437cd-aa30-40e0-bf3c-567a513a1c33",
+      "name": "Generate Test Cases"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "YOUR_POLICY_DECISION_ENGINE_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "7d45235f-2021-4d19-b582-00b68f92a8c3",
+      "name": "Policy Decision Engine"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fixtures = $(\"Generate Test Cases\").all();\nconst results = $input.all();\n\nconst tests = fixtures.map(fixture => {\n  const expected = fixture.json.expected;\n  const matches = results.filter(result =>\n    result.json.incident.incidentId ===\n    fixture.json.incident.incidentId\n  );\n\n  const actual = matches[0]?.json;\n\n  const passed =\n    matches.length === 1 &&\n    Object.keys(expected).every(key =>\n      actual[key] === expected[key] &&\n      actual.incident[key] === expected[key]\n    );\n\n  return {\n    testCase: fixture.json.testCase,\n    passed,\n    expected,\n    actual: actual\n      ? {\n          effectiveSeverity: actual.effectiveSeverity,\n          humanReviewRequired: actual.humanReviewRequired,\n          targetedMonitoringRequired: actual.targetedMonitoringRequired\n        }\n      : null\n  };\n});\n\nconst passed = tests.filter(t => t.passed).length;\n\nif (passed !== tests.length ||\n    results.length !== fixtures.length) {\n  throw new Error(\n    JSON.stringify(tests.filter(t => !t.passed))\n  );\n}\n\nreturn [{\n  json: {\n    total: tests.length,\n    passed,\n    failed: tests.length - passed,\n    success: passed === tests.length &&\n             results.length === fixtures.length,\n    tests\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "9234abff-c98a-4733-af46-ba77d7bcfa3a",
+      "name": "Assert Test Results"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Test Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Test Cases": {
+      "main": [
+        [
+          {
+            "node": "Policy Decision Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Policy Decision Engine": {
+      "main": [
+        [
+          {
+            "node": "Assert Test Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

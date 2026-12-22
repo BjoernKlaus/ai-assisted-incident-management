@@ -9,18 +9,18 @@ Develop a modular reference architecture that augments existing enterprise ITSM 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | v1.0.0 | Standalone AI-assisted classification and incident correlation | Released |
-| v1.1.0 | Canonical incident model and Jira Service Management integration | Implemented in development; publication milestone |
-| v1.2.0 | Reproducible testing and policy-driven decision logic | Planned |
+| v1.1.0 | Canonical incident model and Jira Service Management integration | Implemented; prior publication milestone |
+| v1.2.0 | Reproducible testing and policy-driven decision logic | Implemented; release candidate |
 | v1.3.0 | Human approval and event-driven Jira integration | Planned |
 | v1.4.0 | Proactive targeted monitoring | Planned |
 | v1.5.0 | Transactional persistence and operational resilience | Planned |
 | v2.0.0 | Modular enterprise reference architecture | Proposed |
 
-The v1.1.0 designation is the proposed next minor release. A GitHub tag is not implied by this document. The sequence is an architectural plan, not a fixed delivery commitment.
+v1.2.0 is the current release candidate. A GitHub tag is not implied by this document; publication follows a clean-import verification. The sequence is an architectural plan, not a fixed delivery commitment.
 
 ## v1.1.0 — Jira Service Management integration
 
-The current milestone introduces an integration boundary between the incident source and the core.
+This milestone introduced an integration boundary between the incident source and the core.
 
 - [x] Separate inbound and outbound Jira adapters.
 - [x] Canonical incident contract with source identity and validation.
@@ -36,15 +36,20 @@ The current inbound event is simulated. The integration does not yet implement a
 
 ## v1.2.0 — Reproducible testing and policy-driven decisions
 
-- [ ] Provide a separate synthetic dataset with example policies, incident inputs and expected outcomes. Do not distribute live incident data.
-- [ ] Establish repeatable setup instructions and regression checks for the core and Jira adapter paths.
-- [ ] Define a common processing-result contract that preserves source identifiers and exposes review decisions consistently.
-- [ ] Implement deterministic effective-severity calculation using the configured escalation threshold, correlation window, severity floor and service criticality.
-- [ ] Define precedence between reported severity and AI recommendations; specify how missing data or conflicting signals are handled.
-- [ ] Derive explicit review and monitoring flags without dispatching unapproved actions.
-- [ ] Test invalid or duplicate policies, replay behaviour, time-window boundaries and missing incident context.
+- [x] Separate synthetic policy, incident and expected-result fixtures; no live incident data.
+- [x] Repeatable setup instructions, 11 policy decision tests and 10 correlation tests.
+- [x] Common processing-result contract (version 1.0), preserving canonical schema 1.1 and source identity.
+- [x] Deterministic effective severity using reported and AI severity, applicable policy thresholds, correlation windows and severity floor.
+- [x] Explicit human-review and targeted-monitoring flags; mandatory review for P1/P2, conflicting severity and critical-service escalation.
+- [x] Dedicated correlation and policy decision engines; independently executable regression workflows with assertions.
+- [x] Synthetic canonical P1 integration and sequential Jira missing-context replay checks in the development environment.
+- [ ] Verify an end-to-end installation and execution from the sanitised release exports in a clean n8n project.
 
-**Exit criterion:** reproducible tests demonstrate policy-derived decisions independently of LLM variability.
+**Evidence:** ten correlation tests cover window boundaries, future records, duplicate incidents and missing, multiple or invalid policies. Eleven decision tests cover severity precedence, threshold decisions and invalid or absent policies. The regression engines use fixed classification fixtures independent of Ollama. The canonical integration test checks a complete synthetic Jira-shaped incident without calling Jira.
+
+**Remaining limitations:** high-severity approval, review assignment and completion, automatic Jira delivery, classification write-back and monitoring dispatch remain deferred. Correlation is scoped by the caller; the data tables do not guarantee transactional uniqueness or exactly-once notification delivery.
+
+**Exit criterion:** reproducible tests demonstrate policy-derived decisions independently of LLM variability; final publication also requires a clean-import check.
 
 ## v1.3.0 — Human approval and event-driven integration
 
@@ -87,6 +92,18 @@ Potential extensions, subject to evaluation:
 - Interchangeable LLM providers and deployment models, with measurable model quality and governance requirements.
 - Independently deployable integration, decision, persistence and monitoring components with configuration-driven routing.
 - Repeatable infrastructure and deployment automation, operational dashboards and documented security boundaries.
+
+### Post-incident change reconciliation and configuration drift (proposed)
+
+Ensure that production fixes are reconciled with the authoritative source repository and other required environments after incident resolution. The objective is to reduce the risk that a later deployment reverses a successful production fix.
+
+- [ ] Trigger a resolution review or post-emergency-change review. Use AI to extract reported production changes from incident work logs, resolution notes and linked changes; corroborate them against available deployment records, version history and configuration differences. Treat unsupported findings as questions for human review.
+- [ ] Compare the intended baseline for each affected environment, taking environment-specific settings and deliberately isolated environments into account. Identify fixes missing in version control or in required DEV and TEST environments. Do not assume that every production change should be copied verbatim.
+- [ ] Generate deduplicated, linked remediation tasks or change requests according to policy and approval rules. Open an incident only when there is an actual service interruption or degradation. Keep the original incident, change, affected component, evidence, responsible owner and target environment linked.
+- [ ] Track remediation to completion using evidence such as a merged change, a version comparison or a successful deployment and regression test. Record a named, authorised decision, rationale and residual risk if a follow-up is waived or closed without remediation. Route overdue or inadequately evidenced closures to the designated reviewer under policy.
+- [ ] Keep execution outside the AI workflow. Do not change production or propagate changes automatically without the existing change controls.
+
+**Proposed acceptance test:** a documented production hotfix missing from the agreed development and test baselines produces one linked reconciliation record per required action; replays produce no duplicates. A confirmed and tested backport can resolve the record. Unverified closure is visible in the audit trail and triggers policy-defined review. An intentional environment difference or unsupported AI inference must not produce an automatic rollout.
 
 ## Cross-cutting priorities
 

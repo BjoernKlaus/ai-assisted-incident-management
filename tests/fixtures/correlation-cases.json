@@ -1,0 +1,355 @@
+[
+  {
+    "testCase": "Single incident",
+    "registered": {
+      "incidentId": "TEST-1",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-1",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 1,
+      "monitoringIncidentCount": 1
+    }
+  },
+  {
+    "testCase": "Exact escalation boundary",
+    "registered": {
+      "incidentId": "TEST-2",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-2",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-02T11:50:00.000Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 2,
+      "monitoringIncidentCount": 2
+    }
+  },
+  {
+    "testCase": "Outside escalation boundary",
+    "registered": {
+      "incidentId": "TEST-3",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-3",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-02T11:49:59.999Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 1,
+      "monitoringIncidentCount": 2
+    }
+  },
+  {
+    "testCase": "Exact monitoring boundary",
+    "registered": {
+      "incidentId": "TEST-4",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-4",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-01T12:00:00.000Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 1,
+      "monitoringIncidentCount": 2
+    }
+  },
+  {
+    "testCase": "Outside monitoring boundary",
+    "registered": {
+      "incidentId": "TEST-5",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-5",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-01T11:59:59.999Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 1,
+      "monitoringIncidentCount": 1
+    }
+  },
+  {
+    "testCase": "Future incident",
+    "registered": {
+      "incidentId": "TEST-6",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-6",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "FUTURE",
+        "createdAt": "2026-01-02T12:00:00.001Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 1,
+      "monitoringIncidentCount": 1
+    }
+  },
+  {
+    "testCase": "Duplicate incident",
+    "registered": {
+      "incidentId": "TEST-7",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-7",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-02T11:59:59.000Z"
+      },
+      {
+        "incidentId": "OLD",
+        "createdAt": "2026-01-02T11:59:59.500Z"
+      }
+    ],
+    "expected": {
+      "policyStatus": "valid",
+      "escalationIncidentCount": 2,
+      "monitoringIncidentCount": 2
+    }
+  },
+  {
+    "testCase": "Missing policy",
+    "registered": {
+      "incidentId": "TEST-8",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-8",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [],
+    "relatedIncidents": [],
+    "expected": {
+      "policyStatus": "missing",
+      "escalationIncidentCount": null,
+      "monitoringIncidentCount": null
+    }
+  },
+  {
+    "testCase": "Duplicate policies",
+    "registered": {
+      "incidentId": "TEST-9",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-9",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      },
+      {
+        "id": 2,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 2,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [],
+    "expected": {
+      "policyStatus": "multiple",
+      "escalationIncidentCount": null,
+      "monitoringIncidentCount": null
+    }
+  },
+  {
+    "testCase": "Invalid policy",
+    "registered": {
+      "incidentId": "TEST-10",
+      "createdAt": "2026-01-02T12:00:00.000Z"
+    },
+    "incident": {
+      "incidentId": "TEST-10",
+      "createdAt": "2026-01-02T12:00:00.000Z",
+      "reportedSeverity": "P4"
+    },
+    "classification": {
+      "severity": "P4"
+    },
+    "servicePolicies": [
+      {
+        "id": 1,
+        "escalationWindowMinutes": 10,
+        "monitoringWindowMinutes": 1440,
+        "escalationThreshold": 0,
+        "monitoringThreshold": 2,
+        "minimumEscalationSeverity": "P2",
+        "criticalService": true
+      }
+    ],
+    "relatedIncidents": [],
+    "expected": {
+      "policyStatus": "invalid",
+      "escalationIncidentCount": null,
+      "monitoringIncidentCount": null
+    }
+  }
+]

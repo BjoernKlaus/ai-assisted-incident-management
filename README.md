@@ -1,6 +1,6 @@
 # AI-Assisted Incident Management & Proactive Service Reliability
 
-**Architecture demonstrator | v1.2.0 release candidate | n8n + Ollama + Jira Service Management**
+**Architecture demonstrator | v1.2.0 | n8n + Ollama + Jira Service Management**
 
 This project explores how existing enterprise ITSM platforms can be extended with AI-assisted incident classification, deterministic service correlation and accountable human decisions. Multiple low-severity incidents can signal emerging service degradation. AI proposes a classification; deterministic policies derive operational decisions and humans retain authority over consequential actions.
 
@@ -163,7 +163,13 @@ The local runner checks exported JavaScript logic, not n8n node runtime semantic
 - n8n Data Tables and notification history support sequential replay checks, not transactional uniqueness or exactly-once delivery under concurrency and partial failures. A successful comment followed by a failed history write may cause repetition.
 - The correlation engine assumes the caller has scoped the policy and related-record query. The core's registration time is used for correlation. The demo does not yet model all source-event ordering or out-of-scope concurrency.
 - The adapter sends no event automatically. An authenticated Jira Automation webhook, approval workflow, configurable field mapping and controlled write-back are planned for v1.3.
-- The sanitised exports remove installation identity, credential references, pinned execution data and local workflow IDs. Actual n8n import and clean end-to-end run must be performed after binding the local dependencies.
+- The sanitised exports remove installation identity, credential references, pinned execution data and local workflow IDs. After importing, bind the local dependencies before execution. The sanitised core and both regression engines were executed successfully in a fresh n8n Docker instance.
+
+## Acceptance status
+
+On 22-23 December 2026, the sanitised exports were imported into an isolated n8n Docker instance with a new data volume. The acceptance run covered the four newly created data tables, both independently callable engines, 21 deterministic regression cases, a complete manual incident with Ollama, a canonical P1 incident, and an incomplete canonical incident recorded in the review queue with pending status. Both internal engines needed to be published for nested subworkflow execution in the tested n8n version.
+
+The Jira adapters were also imported and their local workflow references bound. The clean-instance test intentionally used synthetic data without Jira credentials; live Jira REST and duplicate-comment suppression were verified earlier in the development instance, not repeated in the clean instance.
 
 ## Roadmap
 

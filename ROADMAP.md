@@ -10,13 +10,13 @@ Develop a modular reference architecture that augments existing enterprise ITSM 
 | --- | --- | --- |
 | v1.0.0 | Standalone AI-assisted classification and incident correlation | Released |
 | v1.1.0 | Canonical incident model and Jira Service Management integration | Implemented; prior publication milestone |
-| v1.2.0 | Reproducible testing and policy-driven decision logic | Implemented; release candidate |
+| v1.2.0 | Reproducible testing and policy-driven decision logic | Implemented; clean core acceptance passed |
 | v1.3.0 | Human approval and event-driven Jira integration | Planned |
 | v1.4.0 | Proactive targeted monitoring | Planned |
 | v1.5.0 | Transactional persistence and operational resilience | Planned |
 | v2.0.0 | Modular enterprise reference architecture | Proposed |
 
-v1.2.0 is the current release candidate. A GitHub tag is not implied by this document; publication follows a clean-import verification. The sequence is an architectural plan, not a fixed delivery commitment.
+v1.2.0 has passed the clean core import and acceptance checks. Live Jira REST acceptance was performed in the development instance; the clean Docker instance deliberately used synthetic data. The sequence is an architectural plan, not a fixed delivery commitment.
 
 ## v1.1.0 — Jira Service Management integration
 
@@ -30,7 +30,8 @@ This milestone introduced an integration boundary between the incident source an
 - [x] Internal JSM comments for the missing-context review path.
 - [x] Notification history for sequential duplicate suppression.
 - [x] Portable data table schema and sanitised workflow exports.
-- [ ] Repeat the complete installation and acceptance checks with the published files in a clean environment.
+- [x] Import and bind the Jira adapters in a clean environment.
+- [ ] Repeat live Jira REST and outbound comment acceptance in a clean environment with separate test credentials.
 
 The current inbound event is simulated. The integration does not yet implement automated Jira event delivery, classification write-back or a complete human approval process.
 
@@ -43,13 +44,13 @@ The current inbound event is simulated. The integration does not yet implement a
 - [x] Explicit human-review and targeted-monitoring flags; mandatory review for P1/P2, conflicting severity and critical-service escalation.
 - [x] Dedicated correlation and policy decision engines; independently executable regression workflows with assertions.
 - [x] Synthetic canonical P1 integration and sequential Jira missing-context replay checks in the development environment.
-- [ ] Verify an end-to-end installation and execution from the sanitised release exports in a clean n8n project.
+- [x] Verify installation from the sanitised exports in an isolated n8n Docker instance: data table setup, 21 deterministic regression cases, core processing with Ollama, complete canonical integration, and incomplete-context review queue persistence. Jira adapter imports were verified without repeating live Jira HTTP calls.
 
 **Evidence:** ten correlation tests cover window boundaries, future records, duplicate incidents and missing, multiple or invalid policies. Eleven decision tests cover severity precedence, threshold decisions and invalid or absent policies. The regression engines use fixed classification fixtures independent of Ollama. The canonical integration test checks a complete synthetic Jira-shaped incident without calling Jira.
 
 **Remaining limitations:** high-severity approval, review assignment and completion, automatic Jira delivery, classification write-back and monitoring dispatch remain deferred. Correlation is scoped by the caller; the data tables do not guarantee transactional uniqueness or exactly-once notification delivery.
 
-**Exit criterion:** reproducible tests demonstrate policy-derived decisions independently of LLM variability; final publication also requires a clean-import check.
+**Exit criterion met:** reproducible tests demonstrate policy-derived decisions independently of LLM variability, and fresh-instance core acceptance succeeded. Live Jira REST acceptance remains documented separately.
 
 ## v1.3.0 — Human approval and event-driven integration
 
